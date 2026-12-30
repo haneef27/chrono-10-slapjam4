@@ -18,18 +18,23 @@
   - Rotating laser gate visuals with exact collision-matched sliding gaps, dual symmetric gaps in Twin mode; Chrono Shards charging a 3-shard Time-Freeze Pulse (double-tap or HUD button) that freezes hazards and shatters nearby gates for bonus points.
   - Layered parallax clockwork gears on obsidian `#07090F`, champagne gold `#D4AF37` / electric cyan `#38BDF8`, Manrope typography, volumetric core trails, particle bursts, directional screen shake.
   - Title + Game Over overlays, localStorage high score, instant restart, clean Mute button.
-- [x] Updated `index.html` (Manrope, mobile viewport, favicon data URI, mute button) and `src/main.ts` wiring.
+- [x] Polish pass (player-chosen "make it better"):
+  - **Near-miss GRAZE bonus**: close laser passes award scaled bonus points + feedback (skill/reward without new controls).
+  - **End-run recap panel**: Game Over shows shifts survived, best multiplier, shards collected, grazes, and pulses used/best shatter.
+  - **3..2..1 countdown pulse**: subtle telegraph pulse/shake cue in final seconds for readability.
+  - **Reduced-FX toggle** (`FX` button, persisted): lowers flash/shake/particle intensity for accessibility.
+- [x] Updated `index.html` (Manrope, mobile viewport, favicon data URI, mute/FX buttons) and `src/main.ts` wiring.
 - [x] Added `npm run build` / `dev` / `preview` scripts to `package.json`; updated `.gitignore` for `node_modules/`, `dist/`, `slapjam-submission.zip`.
 - [x] Production build succeeds; `scripts/package_itch.ps1` produces `slapjam-submission.zip` with `index.html` at exact root.
 - [x] Headless Chromium verification at 720×1280 and 390×844: 28/28 assertions passed, zero console errors (covered title/start, drag, 10s shift + multiplier, all 5 shifts, freeze pulse, mute toggle, non-blank canvas).
-
-- [x] Committed cleanly on `main` and pushed to GitHub: https://github.com/haneef27/chrono-10-slapjam4 (public).
+- [x] Committed and pushed to GitHub: https://github.com/haneef27/chrono-10-slapjam4 (public).
 
 ## In Progress
-- [ ] Nothing — build, verification, commit, and push complete.
+- [ ] Commit/push polish pass.
 
 ## Next Step
-1. Upload `slapjam-submission.zip` to itch.io as an HTML5 game.
+1. Commit and push the polish pass.
+2. Upload `slapjam-submission.zip` to itch.io as an HTML5 game.
 
 ## Notes
 - Upload `slapjam-submission.zip` to itch.io with HTML5 embed; `index.html` sits at the zip root and `vite.config.ts` keeps `base: './'` for iframe compatibility.

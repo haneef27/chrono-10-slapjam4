@@ -24,6 +24,7 @@ interface Gate {
   spin: number
   twin: boolean
   passed: boolean
+  grazed: boolean
 }
 
 interface Shard {
@@ -69,6 +70,7 @@ export class GameShell {
   private score = 0
   private best = 0
   private readonly bestKey = 'chrono10_best_v1'
+  private readonly fxKey = 'chrono10_reduced_fx_v1'
   private raf = 0
   private lastTs = 0
 
@@ -76,6 +78,7 @@ export class GameShell {
   private cycleTime = 0
   private cycleIndex = 0
   private multiplier = 1
+  private maxMultiplier = 1
   private shift: ShiftKind = 'gravity'
   private shiftActive = false
   private nextShift: ShiftKind = 'mirror'
@@ -106,6 +109,14 @@ export class GameShell {
   private readonly freezeDuration = 1.7
   private pulseFx = 0
 
+  // Run stats / feel
+  private grazes = 0
+  private shardsCollected = 0
+  private pulsesUsed = 0
+  private bestPulseShatter = 0
+  private countdownPulse = 0
+  private reducedFx = false
+
   // UI
   private message = ''
   private messageTimer = 0
@@ -122,6 +133,7 @@ export class GameShell {
     this.popups = new ScorePopupSystem()
 
     this.best = this.loadBest()
+    this.reducedFx = this.loadFxPref()
     this.refillBag()
     this.nextShift = this.drawFromBag()
     this.bindInput()
@@ -130,6 +142,11 @@ export class GameShell {
 
   get soundMuted(): boolean { return this.sound.isMuted }
   toggleMute(): void { this.sound.toggleMute() }
+  get reducedFx(): boolean { return this.reducedFx }
+  toggleReducedFx(): void {
+    this.reducedFx = !this.reducedFx
+    try { localStorage.setItem(this.fxKey, this.reducedFx ? '1' : '0') } catch { /* ignore */ }
+  }
 
   private loadBest(): number {
     try { return parseInt(localStorage.getItem(this.bestKey) || '0', 10) || 0 } catch { return 0 }
@@ -140,6 +157,10 @@ export class GameShell {
       this.best = this.score
       try { localStorage.setItem(this.bestKey, String(this.best)) } catch { /* storage blocked */ }
     }
+  }
+
+  private loadFxPref(): boolean {
+    try { return localStorage.getItem(this.fxKey) === '1' } catch { return false }
   }
 
   private refillBag(): void {
@@ -185,6 +206,7 @@ export class GameShell {
     this.cycleTime = 0
     this.cycleIndex = 0
     this.multiplier = 1
+    this.maxMultiplier = 1
     this.shift = 'gravity'
     this.shiftActive = false
     this.gravityDir = 1
@@ -207,6 +229,11 @@ export class GameShell {
     this.shardBank = 0
     this.freezeTime = 0
     this.pulseFx = 0
+    this.grazes = 0
+    this.shardsCollected = 0
+    this.pulsesUsed = 0
+    this.bestPulseShatter = 0
+    this.countdownPulse = 0
     this.message = 'SURVIVE 10 SECONDS'
     this.messageTimer = 1.4
     this.sound.playSFX('tap', { volume: 0.5 })
@@ -228,11 +255,12 @@ export class GameShell {
     // Permanent Chrono Multiplier: x1 -> x2 -> x3 -> x5 (then keeps climbing)
     const steps = [1, 2, 3, 5, 8, 10]
     this.multiplier = steps[Math.min(this.cycleIndex, steps.length - 1)]
+    this.maxMultiplier = Math.max(this.maxMultiplier, this.multiplier)
 
     // 0.15s hit-stop flash + directional shake + bass drop
     this.hitStop = 0.15
-    this.shiftFlash = 0.22
-    this.shake.start(280)
+    this.shiftFlash = this.reducedFx ? 0.1 : 0.22
+    if (!this.reducedFx) this.shake.start(280)
     this.sound.playSFX('shift', { volume: 0.85 })
 
     // Reset shift state
@@ -273,7 +301,8 @@ export class GameShell {
     this.shardBank = 0
     this.freezeTime = this.freezeDuration
     this.pulseFx = 1
-    this.shake.start(200)
+    this.pulsesUsed++
+    if (!this.reducedFx) this.shake.start(200)
     this.sound.playSFX('freeze', { volume: 0.8 })
     this.popups.add(W / 2, H * 0.5, 'TIME FREEZE!', '#38BDF8', 34)
 
@@ -289,9 +318,11 @@ export class GameShell {
       }
     }
     if (shattered > 0) {
+      this.bestPulseShatter = Math.max(this.bestPulseShatter, shattered)
       const pts = shattered * 75 * this.multiplier
       this.score += pts
       this.popups.add(this.playerX, this.playerY - 70, `+${pts} SHATTER`, '#D4AF37', 24)
+      this.sound.playSFX('comboUp', { volume: 0.45 })
     }
   }
 
@@ -314,6 +345,7 @@ export class GameShell {
       spin: (0.8 + Math.random() * 1.0) * (Math.random() < 0.5 ? -1 : 1),
       twin,
       passed: false,
+      grazed: false,
     })
   }
 
@@ -350,9 +382,12 @@ export class GameShell {
     }
     if (timeLeft <= 3.0 && sec !== this.lastCountdownSec) {
       this.lastCountdownSec = sec
+      this.countdownPulse = 1
+      if (!this.reducedFx) this.shake.start(90)
       this.sound.playSFX('warning', { volume: 0.28 })
     }
     if (timeLeft <= 3.0) this.sound.playChronoTick(sec)
+    if (this.countdownPulse > 0) this.countdownPulse = Math.max(0, this.countdownPulse - dt * 2.6)
 
     // Reality shift at 0.0s
     if (this.cycleTime >= CYCLE) {
@@ -412,9 +447,12 @@ export class GameShell {
         g.passed = true
         this.score += 12 * this.multiplier
       }
-      if (!g.passed && !frozen && this.checkGateCollision(g)) {
-        this.triggerGameOver()
-        return
+      if (!g.passed && !frozen) {
+        this.checkGraze(g)
+        if (this.checkGateCollision(g)) {
+          this.triggerGameOver()
+          return
+        }
       }
     }
     this.gates = this.gates.filter(g => g.y < H + 120)
@@ -444,9 +482,10 @@ export class GameShell {
     const pts = 25 * this.multiplier
     this.score += Math.floor(pts)
     this.shardBank++
+    this.shardsCollected++
     this.sound.playSFX('shard', { volume: 0.7 })
-    this.particles.burst(x, y, '#38BDF8', 15, 190, 700)
-    this.particles.burst(x, y, '#FFFFFF', 6, 130, 500)
+    this.particles.burst(x, y, '#38BDF8', this.reducedFx ? 8 : 15, 190, 700)
+    this.particles.burst(x, y, '#FFFFFF', this.reducedFx ? 3 : 6, 130, 500)
     this.popups.add(x, y - 10, `+${Math.floor(pts)}`, '#7DD3FC', 22)
     if (this.shardBank >= 3) {
       this.shardBank = 3
@@ -469,6 +508,30 @@ export class GameShell {
       return !(leftIn && rightIn)
     }
     return !inGap(this.playerX, g.gapX)
+  }
+
+  private checkGraze(g: Gate): void {
+    if (g.grazed || g.passed) return
+    const band = 28
+    if (Math.abs(g.y - this.playerY) > band) return
+    const safeHalf = g.gapW / 2 - CORE_R * 0.55
+    const grazeMargin = 26
+    const nearMiss = (px: number, cx: number) => { const d = Math.abs(px - cx); return d >= safeHalf && d < safeHalf + grazeMargin }
+    let grazed = false
+    if (g.twin) {
+      const gap2 = W - g.gapX
+      grazed = nearMiss(this.playerX, g.gapX) || nearMiss(this.playerX, gap2) || nearMiss(W - this.playerX, gap2) || nearMiss(W - this.playerX, g.gapX)
+    } else {
+      grazed = nearMiss(this.playerX, g.gapX)
+    }
+    if (!grazed) return
+    g.grazed = true
+    this.grazes++
+    const pts = 15 * this.multiplier
+    this.score += pts
+    this.sound.playSFX('dash', { volume: 0.35 })
+    this.popups.add(this.playerX, this.playerY - 50, `GRAZE +${pts}`, '#FDE68A', 18)
+    if (!this.reducedFx) this.particles.burst(this.playerX, this.playerY - 10, '#FDE68A', 8, 140, 450)
   }
 
   private triggerGameOver(): void {
@@ -513,7 +576,13 @@ export class GameShell {
     this.drawHUD(ctx)
 
     if (this.shiftFlash > 0) {
-      ctx.fillStyle = `rgba(245,231,178,${Math.min(0.42, this.shiftFlash * 2)})`
+      ctx.fillStyle = `rgba(245,231,178,${Math.min(this.reducedFx ? 0.18 : 0.42, this.shiftFlash * 2)})`
+      ctx.fillRect(0, 0, W, H)
+    }
+    // Subtle 3..2..1 pulse for readability (accessibility-friendly in reduced-fx mode)
+    if (this.countdownPulse > 0 && this.state === 'playing') {
+      const a = this.countdownPulse * (this.reducedFx ? 0.08 : 0.16)
+      ctx.fillStyle = `rgba(248,113,113,${a})`
       ctx.fillRect(0, 0, W, H)
     }
 
@@ -1025,7 +1094,7 @@ export class GameShell {
     ctx.fillText('Weave past laser gates and collect Chrono Shards.', W / 2, 640)
     ctx.fillText('3 Shards = Time-Freeze Pulse (double-tap).', W / 2, 670)
 
-    const labels = ['⇅ Flip', '⇋ Mirror', '⚡ Hyper', '◎◎ Twin', '◐ Eclipse']
+    const labels = ['\u21C5 Flip', '\u21CB Mirror', '\u26A1 Hyper', '\u25CE\u25CE Twin', '\u25D0 Eclipse']
     ctx.font = '700 13px Manrope, sans-serif'
     for (let i = 0; i < SHIFTS.length; i++) {
       const px = W / 2 + (i - 2) * 112
@@ -1057,32 +1126,58 @@ export class GameShell {
 
   private drawGameOver(ctx: CanvasRenderingContext2D): void {
     ctx.save()
-    ctx.fillStyle = 'rgba(7,9,15,0.82)'
+    ctx.fillStyle = 'rgba(7,9,15,0.84)'
     ctx.fillRect(0, 0, W, H)
 
     ctx.textAlign = 'center'
     ctx.fillStyle = '#F87171'
     ctx.font = '800 54px Manrope, sans-serif'
-    ctx.fillText('TIME FRACTURED', W / 2, 420)
+    ctx.fillText('TIME FRACTURED', W / 2, 360)
 
     ctx.fillStyle = '#F5E7B2'
     ctx.font = '700 30px Manrope, sans-serif'
-    ctx.fillText(`Score: ${Math.floor(this.score)}`, W / 2, 510)
+    ctx.fillText(`Score: ${Math.floor(this.score)}`, W / 2, 440)
     ctx.font = '600 20px Manrope, sans-serif'
     ctx.fillStyle = 'rgba(245,231,178,0.82)'
-    ctx.fillText(`Best: ${Math.floor(this.best)}`, W / 2, 552)
-    ctx.fillText(`Survived: ${this.cycleIndex} shift${this.cycleIndex === 1 ? '' : 's'} (x${this.multiplier})`, W / 2, 588)
+    ctx.fillText(`Best: ${Math.floor(this.best)}`, W / 2, 476)
 
-    ctx.font = '600 16px Manrope, sans-serif'
+    // Run recap
+    const rows = [
+      ['Shifts Survived', `${this.cycleIndex}`],
+      ['Best Multiplier', `x${this.maxMultiplier}`],
+      ['Shards Collected', `${this.shardsCollected}`],
+      ['Grazes', `${this.grazes}`],
+      ['Pulses Used', `${this.pulsesUsed}${this.bestPulseShatter > 0 ? ` (best shatter ${this.bestPulseShatter})` : ''}`],
+    ]
+    const boxX = 130, boxY = 520, boxW = 460, rowH = 42
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'
+    roundRect(ctx, boxX, boxY, boxW, rowH * rows.length + 22, 14)
+    ctx.fill()
+    ctx.strokeStyle = 'rgba(212,175,55,0.2)'
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.font = '600 17px Manrope, sans-serif'
+    for (let i = 0; i < rows.length; i++) {
+      const y = boxY + 30 + i * rowH
+      ctx.textAlign = 'left'
+      ctx.fillStyle = 'rgba(245,231,178,0.72)'
+      ctx.fillText(rows[i][0], boxX + 22, y)
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#7DD3FC'
+      ctx.fillText(rows[i][1], boxX + boxW - 22, y)
+    }
+
+    ctx.textAlign = 'center'
+    ctx.font = '600 15px Manrope, sans-serif'
     ctx.fillStyle = 'rgba(56,189,248,0.88)'
-    ctx.fillText('Tip: watch the 10s ring — the next shift is telegraphed.', W / 2, 660)
+    ctx.fillText('Tip: graze laser edges for bonus points. The 10s ring never lies.', W / 2, boxY + rowH * rows.length + 62)
 
     if (this.gameOverTimer <= 0) {
       const pulse = 0.7 + Math.sin(performance.now() * 0.004) * 0.3
       ctx.globalAlpha = pulse
       ctx.fillStyle = '#D4AF37'
       ctx.font = '800 27px Manrope, sans-serif'
-      ctx.fillText('TAP TO RESTART', W / 2, 790)
+      ctx.fillText('TAP TO RESTART', W / 2, 860)
       ctx.globalAlpha = 1
     }
     ctx.restore()

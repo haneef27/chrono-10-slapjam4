@@ -26,17 +26,29 @@ document.addEventListener('DOMContentLoaded', () => {
   const viewport = new Viewport(canvas)
   const game = new GameShell(canvas, viewport)
 
-  // Wire mute button
+  // Wire HUD buttons
   const muteBtn = document.getElementById('mute-btn')
   if (muteBtn) {
     const sync = () => { muteBtn.textContent = game.soundMuted ? '🔇' : '🔊' }
     muteBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      game.toggleMute()
-      sync()
+      e.preventDefault(); e.stopPropagation()
+      game.toggleMute(); sync()
     }, { passive: false })
     muteBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation() })
+    sync()
+  }
+  const fxBtn = document.getElementById('fx-btn')
+  if (fxBtn) {
+    const sync = () => {
+      fxBtn.textContent = game.reducedFx ? 'FX-' : 'FX'
+      fxBtn.classList.toggle('off', game.reducedFx)
+      fxBtn.title = game.reducedFx ? 'Reduced effects on' : 'Full effects on'
+    }
+    fxBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation()
+      game.toggleReducedFx(); sync()
+    }, { passive: false })
+    fxBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation() })
     sync()
   }
 
