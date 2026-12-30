@@ -175,16 +175,47 @@ export class SoundEngine {
     if (!this.context || this.mute) return
     if (this.musicInterval) clearInterval(this.musicInterval)
     let step = 0
+    // Clockwork melody: A minor pentatonic / C-major color tones, sequenced for a clear motif.
+    const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 783.99, 880.0, 783.99, 659.25, 587.33, 523.25, 392.0, 440.0, 523.25, 659.25]
+    const bass = [110, 110, 130.81, 130.81, 98, 98, 110, 146.81]
+    const arp = [261.63, 329.63, 392.0, 523.25]
     this.musicInterval = window.setInterval(() => {
       if (!this.context || this.mute) return
-      step++
-      if (step % 4 === 0) this.playBuffer(this.generateTone(110, 0.08, 'triangle', 'sharp'), 0.08)
-      if (step % 2 === 0) this.playBuffer(this.generateTone(220 + (step % 8) * 20, 0.03, 'square', 'sharp'), 0.02)
-      if (step % 16 === 0) {
-        const notes = [220, 277, 330, 392]
-        const f = notes[Math.floor(step / 16) % notes.length]
-        this.playBuffer(this.generateTone(f, 0.25, 'sine', 'swell'), 0.03)
+      const i = step % 16
+      const bar = Math.floor(step / 16)
+
+      // Kick-like clock pulse + bass (driving groove)
+      if (i % 4 === 0) {
+        this.playBuffer(this.generateTone(bass[Math.floor(step / 4) % bass.length], 0.12, 'triangle', 'sharp'), 0.11)
+        this.playBuffer(this.generateTone(55, 0.06, 'sine', 'sharp'), 0.06)
       }
+      // Clockwork tick-hat
+      if (i % 2 === 0) this.playBuffer(this.generateTone(1800 + (i % 4) * 120, 0.015, 'square', 'sharp'), 0.012)
+      // Off-beat shimmer
+      if (i % 4 === 2) this.playBuffer(this.generateTone(1400, 0.02, 'triangle', 'sharp'), 0.01)
+
+      // Main melody (clear, audible motif) — plays most steps for a "real music" feel
+      if (i % 2 === 0) {
+        const f = melody[(i + (bar % 2) * 2) % melody.length]
+        const accent = i % 4 === 0 ? 0.085 : 0.055
+        this.playBuffer(this.generateTone(f, 0.16, 'sine', 'swell'), accent)
+        // soft harmonic layer for warmth
+        this.playBuffer(this.generateTone(f * 2, 0.08, 'triangle', 'sharp'), accent * 0.18)
+      }
+
+      // Arp sparkle every other bar for variation
+      if (bar % 2 === 1 && (i === 1 || i === 5 || i === 9 || i === 13)) {
+        const af = arp[(i + bar) % arp.length]
+        this.playBuffer(this.generateTone(af, 0.12, 'triangle', 'swell'), 0.03)
+      }
+
+      // Phrase resolve chord
+      if (i === 15) {
+        const chord = bar % 4 === 3 ? [261.63, 329.63, 392.0] : [220, 277.18, 329.63]
+        chord.forEach((f, idx) => this.playBuffer(this.generateTone(f, 0.28, 'sine', 'swell'), 0.018 + idx * 0.002))
+      }
+
+      step++
     }, 140)
   }
 
