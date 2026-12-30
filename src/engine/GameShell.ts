@@ -223,9 +223,9 @@ export class GameShell {
     this.gates = []
     this.shards = []
     this.scrollY = 0
-    this.speed = 250
-    this.spawnGateTimer = 0.55
-    this.spawnShardTimer = 0.7
+    this.speed = 235
+    this.spawnGateTimer = 0.68
+    this.spawnShardTimer = 0.75
     this.shardBank = 0
     this.freezeTime = 0
     this.pulseFx = 0
@@ -243,7 +243,7 @@ export class GameShell {
 
   private spawnInitialWave(): void {
     for (let i = 0; i < 4; i++) {
-      this.spawnGate(-i * 310 - 180)
+      this.spawnGate(-i * 330 - 180)
       if (i % 2 === 0) this.spawnShard(-i * 310 - 320)
     }
   }
@@ -265,7 +265,7 @@ export class GameShell {
 
     // Reset shift state
     this.gravityDir = 1
-    this.speed = 255 + Math.min(130, this.cycleIndex * 12)
+    this.speed = 245 + Math.min(120, this.cycleIndex * 10)
 
     if (kind === 'gravity') {
       this.gravityDir = -1
@@ -273,7 +273,7 @@ export class GameShell {
     } else if (kind === 'mirror') {
       this.message = 'MIRROR CONTROLS!'
     } else if (kind === 'hyper') {
-      this.speed = 500 + Math.min(80, this.cycleIndex * 10) // ~2x spire velocity
+      this.speed = 470 + Math.min(70, this.cycleIndex * 8) // ~2x spire velocity
       this.message = 'HYPER-SPEED RUSH!'
     } else if (kind === 'twin') {
       this.message = 'TWIN-CORE SPLIT!'
@@ -328,7 +328,7 @@ export class GameShell {
 
   private spawnGate(y?: number): void {
     const twin = this.shiftActive && this.shift === 'twin'
-    const gapW = twin ? 148 : (this.cycleIndex >= 3 ? 152 : 172)
+    const gapW = twin ? 152 : (this.cycleIndex >= 4 ? 150 : (this.cycleIndex >= 2 ? 162 : 178))
     const margin = gapW / 2 + 86
     const baseGapX = twin
       ? margin + Math.random() * (W / 2 - margin - 24)
@@ -339,8 +339,8 @@ export class GameShell {
       gapX: baseGapX,
       gapW,
       phase: Math.random() * Math.PI * 2,
-      slideSpeed: 0.9 + Math.random() * 1.1 + Math.min(0.6, this.cycleIndex * 0.08),
-      slideAmp: Math.min(60, 20 + Math.random() * 35 + this.cycleIndex * 3),
+      slideSpeed: 0.85 + Math.random() * 1.0 + Math.min(0.5, this.cycleIndex * 0.07),
+      slideAmp: Math.min(56, 18 + Math.random() * 30 + this.cycleIndex * 2.5),
       rot: Math.random() * Math.PI * 2,
       spin: (0.8 + Math.random() * 1.0) * (Math.random() < 0.5 ? -1 : 1),
       twin,
@@ -429,7 +429,7 @@ export class GameShell {
     }
     if (this.spawnShardTimer <= 0) {
       this.spawnShard(-40, hyper)
-      this.spawnShardTimer = hyper ? 0.48 : 0.82
+      this.spawnShardTimer = hyper ? 0.5 : 0.86
     }
 
     // Gates
@@ -515,7 +515,7 @@ export class GameShell {
     const band = 28
     if (Math.abs(g.y - this.playerY) > band) return
     const safeHalf = g.gapW / 2 - CORE_R * 0.55
-    const grazeMargin = 26
+    const grazeMargin = 28
     const nearMiss = (px: number, cx: number) => { const d = Math.abs(px - cx); return d >= safeHalf && d < safeHalf + grazeMargin }
     let grazed = false
     if (g.twin) {
@@ -1194,3 +1194,4 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.arcTo(x, y, x + w, y, rr)
   ctx.closePath()
 }
+
