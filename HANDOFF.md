@@ -23,12 +23,13 @@
 - [x] Production build succeeds; `scripts/package_itch.ps1` produces `slapjam-submission.zip` with `index.html` at exact root.
 - [x] Headless Chromium verification at 720×1280 and 390×844: 28/28 assertions passed, zero console errors (covered title/start, drag, 10s shift + multiplier, all 5 shifts, freeze pulse, mute toggle, non-blank canvas).
 
+- [x] Committed cleanly on `main` and pushed to GitHub: https://github.com/haneef27/chrono-10-slapjam4 (public).
+
 ## In Progress
-- [ ] Final commit on `main` and GitHub push.
+- [ ] Nothing — build, verification, commit, and push complete.
 
 ## Next Step
-1. Commit all tracked source files cleanly on `main`.
-2. Push to GitHub (`gh repo create chrono-10-slapjam4 --public --source=. --remote=origin --push` if authenticated; otherwise record exact `git remote add origin` + `git push -u origin main` commands here).
+1. Upload `slapjam-submission.zip` to itch.io as an HTML5 game.
 
 ## Notes
 - Upload `slapjam-submission.zip` to itch.io with HTML5 embed; `index.html` sits at the zip root and `vite.config.ts` keeps `base: './'` for iframe compatibility.
