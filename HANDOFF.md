@@ -23,7 +23,7 @@
 - [x] Polish/balance/music pass: graze bonus, run recap, 3..2..1 countdown pulse, reduced-FX toggle, fairer early pacing/gap tuning, procedural melody layer.
 - [x] Updated `index.html` (Manrope, mobile viewport, favicon data URI, mute/FX buttons) and `src/main.ts` wiring.
 - [x] Added `npm run build` / `dev` / `preview` scripts to `package.json`; updated `.gitignore`.
-- [x] Production build succeeds; `scripts/package_itch.ps1` produces `slapjam-submission.zip` with `index.html` at exact root.
+- [x] Production build succeeds; `scripts/package_itch.ps1` produces a single self-contained `slapjam-submission.zip` (inlined JS, `index.html` at exact root) that runs inside strict itch.io iframes and local previews.
 - [x] Headless Chromium verification at 720x1280 and 390x844: 28/28 assertions passed, zero console errors.
 - [x] All changes committed and pushed to GitHub (latest: `0e323fb`).
 

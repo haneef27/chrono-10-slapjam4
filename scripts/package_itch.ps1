@@ -1,116 +1,62 @@
 #!/usr/bin/env pwsh
 #
 # package_itch.ps1
-# Builds the Vite project and packages it for itch.io submission.
-# Critical: vite.config.ts must have base: './' so iframe loads assets without 404s!
+# Builds the Vite project and packages it as a single self-contained
+# slapjam-submission.zip with index.html at the exact root.
+# Inlining the bundle avoids module/CORS issues inside itch.io's iframe
+# and works even when previewed from a local file.
 #
 
 Write-Host "=== Slapjam #4 itch.io Packager ===" -ForegroundColor Cyan
 
-# 1. Ensure we're in the right directory
 $projectDir = "C:\Projects\slapjam-4"
 Set-Location $projectDir
 
 Write-Host "[1/5] Cleaning previous build artifacts..." -ForegroundColor Yellow
-# Remove old dist and zip if they exist
-if (Test-Path -Path "dist") {
-    Remove-Item -Path "dist" -Recurse -Force
-}
-if (Test-Path -Path "slapjam-submission.zip") {
-    Remove-Item -Path "slapjam-submission.zip"
-}
-
-Write-Host "[2/5] Building Vite production bundle..." -ForegroundColor Yellow
-# Build the Vite project
-& npx vite build --mode production 2>&1 | ForEach-Object { Write-Host "$_" }
-
-Write-Host "Build completed successfully." -ForegroundColor Green
-
-Write-Host "[3/5] Creating zip package with index.html at root..." -ForegroundColor Yellow
-
-# Get the dist directory contents
-$distDir = Join-Path $projectDir "dist"
-
-# Verify dist exists
-if (-not (Test-Path -Path $distDir)) {
-    Write-Error "dist/ directory not found after build!"
-    exit 1
-}
-
-# Create a temp directory to hold files at root level
+if (Test-Path -Path "dist") { Remove-Item -Path "dist" -Recurse -Force }
+if (Test-Path -Path "slapjam-submission.zip") { Remove-Item -Path "slapjam-submission.zip" }
 $tempDir = Join-Path $projectDir "temp_dist_root"
-if (Test-Path -Path $tempDir) {
-    Remove-Item -Path $tempDir -Recurse -Force
-}
+if (Test-Path -Path $tempDir) { Remove-Item -Path $tempDir -Recurse -Force }
 New-Item -ItemType Directory -Path $tempDir | Out-Null
 
-# Copy index.html first (ensures it's at root)
-Copy-Item -Path (Join-Path $distDir "index.html") -Destination (Join-Path $tempDir "index.html") -Force
+Write-Host "[2/5] Building production bundle..." -ForegroundColor Yellow
+& npx vite build --mode production 2>&1 | ForEach-Object { Write-Host "$_" }
+if ($LASTEXITCODE -ne 0) { Write-Error "Vite build failed!"; exit 1 }
 
-# Copy all files from dist, placing them at root of temp dir
-# Handle subdirectories
-$distItems = Get-ChildItem -Path $distDir -Recurse -File
-foreach ($item in $distItems) {
-    # Skip index.html
-    if ($item.Name -eq "index.html") { continue }
+# Bundle into a classic (non-module) IIFE so no CORS/module loader is needed.
+$bundlePath = Join-Path $tempDir "bundle.js"
+& node (Join-Path $projectDir "node_modules/esbuild/bin/esbuild") src/main.ts --bundle --format=iife --minify --target=es2019 --outfile=$bundlePath 2>&1 | ForEach-Object { Write-Host "$_" }
+if ($LASTEXITCODE -ne 0) { Write-Error "esbuild bundling failed!"; exit 1 }
 
-    # Compute relative path from dist root
-    $relativePath = $item.FullName.Substring($distDir.Length)
-    $destFile = Join-Path $tempDir $relativePath
+Write-Host "[3/5] Inlining bundle into single index.html..." -ForegroundColor Yellow
+$html = [IO.File]::ReadAllText((Join-Path $projectDir "dist/index.html"))
+$js = [IO.File]::ReadAllText($bundlePath).Replace('</script', '<\\/script')
+$html = [Text.RegularExpressions.Regex]::Replace(
+  $html,
+  '<script type="module"[^>]*src="[^"]+"></script>',
+  { param($m) "<script>`n$js`n</script>" }
+)
+if ($html -match '<script type="module"') { Write-Error "Failed to inline module script!"; exit 1 }
 
-    # Ensure destination directory exists
-    $destDir = Split-Path -Parent $destFile
-    if (-not (Test-Path -Path $destDir)) {
-        New-Item -ItemType Directory -Path $destDir -Force | Out-Null
-    }
+$singleHtmlPath = Join-Path $tempDir "index.html"
+[IO.File]::WriteAllText($singleHtmlPath, $html, (New-Object System.Text.UTF8Encoding($false)))
+Remove-Item -Path $bundlePath -Force
 
-    Copy-Item -Path $item.FullName -Destination $destDir -Force
-}
-
-# Also copy root-level files from dist (like index.html already handled, but check others)
-$distRootFiles = Get-ChildItem -Path $distDir -File | Where-Object { $_.FullName -ne (Join-Path $distDir "index.html") }
-foreach ($file in $distRootFiles) {
-    $dest = Join-Path $tempDir $file.Name
-    Copy-Item -Path $file.FullName -Destination $dest -Force
-}
-
-# Create the zip from temp dir
-Write-Host "Creating zip archive: slapjam-submission.zip..." -ForegroundColor Cyan
-Compress-Archive -Path ($tempDir + "\*") -DestinationPath (Join-Path $projectDir "slapjam-submission.zip")
-
-# Clean up temp directory
+Write-Host "[4/5] Creating zip archive with index.html at root..." -ForegroundColor Cyan
+Compress-Archive -Path (Join-Path $tempDir "*") -DestinationPath (Join-Path $projectDir "slapjam-submission.zip") -Force
 Remove-Item -Path $tempDir -Recurse -Force
 
-Write-Host "Zip created successfully." -ForegroundColor Green
-
-Write-Host "[4/5] Verifying zip contents..." -ForegroundColor Yellow
-
-# Verify using Expand-Archive
+# Verify zip contents
 $verifyDir = Join-Path $projectDir "verify_zip"
-if (Test-Path -Path $verifyDir) {
-    Remove-Item -Path $verifyDir -Recurse -Force
-}
+if (Test-Path -Path $verifyDir) { Remove-Item -Path $verifyDir -Recurse -Force }
 Expand-Archive -Path (Join-Path $projectDir "slapjam-submission.zip") -DestinationPath $verifyDir
-
-# Check that index.html exists at the root of the extracted directory
 $indexHtmlExists = Test-Path (Join-Path $verifyDir "index.html")
-
-if ($indexHtmlExists) {
-    Write-Host "  PASS: index.html found at zip root" -ForegroundColor Green
-} else {
-    Write-Host "  FAIL: index.html NOT at zip root" -ForegroundColor Red
-    exit 1
-}
-
-# List extracted contents for confirmation
-Write-Host "  Extracted contents:" -ForegroundColor Cyan
-Get-ChildItem -Path $verifyDir | ForEach-Object { Write-Host "    $($_.Name)" }
-
-# Clean up verification directory
+if (-not $indexHtmlExists) { Write-Error "FAIL: index.html NOT at zip root"; exit 1 }
+$extracted = Get-ChildItem -Path $verifyDir
+Write-Host "  PASS: index.html found at zip root" -ForegroundColor Green
+$extracted | ForEach-Object { Write-Host "    $($_.Name) ($($_.Length) bytes)" }
 Remove-Item -Path $verifyDir -Recurse -Force
 
 Write-Host "[5/5] Package ready for itch.io upload!" -ForegroundColor Cyan
-Write-Host "" -ForegroundColor Cyan
-Write-Host "Output: slapjam-submission.zip" -ForegroundColor Yellow
+Write-Host "Output: slapjam-submission.zip (single self-contained file)" -ForegroundColor Yellow
 Write-Host "  index.html is at the exact root" -ForegroundColor Yellow
-Write-Host "  Ready for itch.io upload!" -ForegroundColor Cyan
