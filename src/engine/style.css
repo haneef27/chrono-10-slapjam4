@@ -1,0 +1,2 @@
+﻿/* Minimal legacy styles (main UI is inline/canvas). */
+canvas { -webkit-tap-highlight-color: transparent; }

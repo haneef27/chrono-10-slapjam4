@@ -1,0 +1,9 @@
+﻿.aider*
+node_modules/
+dist/
+slapjam-submission.zip
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example

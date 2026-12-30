@@ -1,0 +1,25 @@
+{
+  "name": "slapjam-4",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/html": "^1.0.4",
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vite-tsconfig-paths": "^6.1.1"
+  }
+}

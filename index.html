@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CHRONO-10 | Slapjam #4</title>
+  <meta name="theme-color" content="#07090F">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#07090F; touch-action:none; overscroll-behavior:none; }
+    body { font-family: 'Manrope', system-ui, -apple-system, sans-serif; }
+    #mute-btn {
+      position: fixed; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 10px;
+      border: 1px solid rgba(212,175,55,0.35); background: rgba(7,9,15,0.55); color: #F5E7B2;
+      font-size: 20px; line-height: 1; z-index: 50; cursor: pointer; backdrop-filter: blur(4px);
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    #mute-btn:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <button id="mute-btn" aria-label="Toggle sound">🔊</button>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
